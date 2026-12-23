@@ -22,7 +22,7 @@ const pacchetti = signal([]), totale = signal(0), scelto = signal(null), moviola
 const misure = signal({});
 const sfida = signal(null), sfidaVinte = signal({ u: false, r: false }), sfidaIndizi = signal(0), sfidaMsg = signal('');
 const modoX = signal('rete'); // rete | pipe | permessi | processi
-let dati, mia, sua, term, fit, viaggio, prepSfida = null;
+let dati, mia, sua, term, fit, viaggio, prepSfida = null, preparata = null;
 
 const rete = new Rete((da, frame, ritardo) => {
   const p = smonta(frame); p.verso = da === 'tu' ? 1 : -1; p.n = ++contati; p.ora = performance.now();
@@ -83,11 +83,30 @@ async function accendiMia() {
   fase.value = 'accendo';
   mia = await accendi({ dati, onTesto: (u) => term?.write(u), onFrame: (f) => rete.manda('tu', f) });
   await mia.esegui('ip link set eth0 down; ip link set eth0 address 02:00:00:00:00:0a; ip link set eth0 up; ip addr add 10.0.0.10/24 dev eth0');
+  preparata = null;
   if (prepSfida) { for (const c of prepSfida.prepara) await mia.esegui(c, 60000); }
-  else for (const m of partita.value.missioni) if (m.prepara) await mia.esegui(m.prepara);
+  else if (partita.value.campagna) { for (const m of partita.value.missioni) if (m.prepara) await mia.esegui(m.prepara); }
+  else await preparaAttiva();
   rete.collega('tu', mia);
   fase.value = 'pronto';
   dimensioni(); term.reset(); mia.scrivi('\x0c'); term.focus();
+}
+// Prepara SOLO la missione aperta: pulizia della home + prepara in UN SOLO comando (atomico,
+// così non resta mai una home pulita-ma-non-preparata). Tracciata per chiave corso#indice, e
+// serializzata (lock) contro chiamate concorrenti. Campagna e sfide escluse: lì lo stato si accumula.
+let preparando = Promise.resolve();
+function preparaAttiva() {
+  preparando = preparando.then(async () => {
+    if (!mia || prepSfida || partita.value.campagna) return;
+    const i = attiva.value;
+    const chiave = (partita.value.lez || 'mix') + '#' + i;
+    if (chiave === preparata) return;
+    const m = partita.value.missioni[i];
+    const pulisci = "find /home/studente -mindepth 1 -maxdepth 1 ! -name '.*' -exec rm -rf {} + 2>/dev/null";
+    await mia.esegui(pulisci + ' ; ' + (m?.prepara || 'true')).catch(() => {});
+    preparata = chiave;
+  });
+  return preparando;
 }
 async function ripristina(tutto) {
   mia?.spegni(); sua?.spegni(); mia = sua = null; rete.scollega(); server.value = 'spento';
@@ -105,7 +124,8 @@ async function caricaLezione(lez) {
   sua?.spegni(); sua = null; rete.scollega(); if (mia) rete.collega('tu', mia); server.value = 'spento';
   if (fase.value === 'pronto' && mia) {
     if (eraSfida) { mia.spegni(); mia = null; try { await accendiMia(); } catch (e) { errore.value = String(e?.message || e); fase.value = 'errore'; } } // la sfida lascia la macchina sporca: reboot pulito
-    else for (const m of partita.value.missioni) if (m.prepara) await mia.esegui(m.prepara).catch(() => {});
+    else if (partita.value.campagna) { preparata = null; for (const m of partita.value.missioni) if (m.prepara) await mia.esegui(m.prepara).catch(() => {}); }
+    // altri corsi: la missione aperta la prepara l'effetto quando cambiano le missioni (chiave corso#indice diversa)
   }
 }
 // avvia una sfida (macchina da bucare) partendo da zero, pulita
@@ -180,7 +200,10 @@ function Velo() {
 function Missioni() {
   const { missioni } = partita.value; const i = attiva.value; const m = missioni[i]; const quanti = indizi.value[m.id] || 0;
   const campo = useRef();
-  useEffect(() => { if (m.rete && fase.value === 'pronto') accendiServer(); }, [i, fase.value, missioni]);
+  useEffect(() => {
+    if (fase.value !== 'pronto') return;
+    preparaAttiva().then(() => { if (m.rete) accendiServer(); });
+  }, [i, fase.value, missioni]);
   const verifica = async (e) => {
     e?.preventDefault(); if (controllo.value || fase.value !== 'pronto') return;
     controllo.value = true; esito.value = null;
