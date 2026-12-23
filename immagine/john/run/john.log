@@ -1,0 +1,19 @@
+0:00:00:00 Starting a new session
+0:00:00:00 Loaded a total of 1 password hash
+0:00:00:00 Cost 1 (iteration count) is 5000 for all loaded hashes
+0:00:00:00 Command line: ./john --wordlist=password.lst /tmp/h.txt 
+0:00:00:00 - UTF-8 input encoding enabled
+0:00:00:00 - Passwords will be stored UTF-8 encoded in .pot file
+0:00:00:00 - Hash type: sha512crypt, crypt(3) $6$ (min-len 0, max-len 26 [worst case UTF-8] to 79 [ASCII])
+0:00:00:00 - Algorithm: SHA512 128/128 SSE2 2x
+0:00:00:00 - Will reject candidates longer than 79 bytes
+0:00:00:00 - Candidate passwords will be buffered and tried in chunks of 128
+0:00:00:00 Proceeding with wordlist mode
+0:00:00:00 - Wordlist file: password.lst
+0:00:00:00 - Memory mapping wordlist (331750 bytes)
+0:00:00:00 - No word mangling rules
+0:00:00:00 - No stacked rules
+0:00:00:00 + Cracked ada
+0:00:00:00 Passwords tested: 128 (all time)
+0:00:00:00  dupe suppressor: 0 accepted, 0 rejected out of total 0 (while active during this run)
+0:00:00:00 Session completed

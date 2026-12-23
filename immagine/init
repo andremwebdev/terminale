@@ -1,0 +1,13 @@
+#!/bin/busybox sh
+# initramfs: monta il disco compresso in sola lettura + uno strato in RAM sopra
+/bin/busybox --install -s /bin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+for m in $(cat /moduli); do insmod /m/$m 2>/dev/null || echo "manca $m"; done
+i=0; while [ ! -b /dev/sda ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+mkdir -p /ro /rw /root
+mount -t squashfs -o ro /dev/sda /ro || exec sh
+mount -t tmpfs -o size=75% tmpfs /rw
+mkdir -p /rw/su /rw/lavoro
+mount -t overlay -o lowerdir=/ro,upperdir=/rw/su,workdir=/rw/lavoro overlay /root || exec sh
+mount --move /dev /root/dev; mount --move /proc /root/proc; mount --move /sys /root/sys
+exec switch_root /root /sbin/init

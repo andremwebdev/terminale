@@ -1,0 +1,10 @@
+#!/bin/sh
+# canale nascosto tra app e macchina: legge una riga in base64, la esegue da root, risponde in base64
+exec </dev/ttyS1 >/dev/ttyS1 2>/dev/null
+stty raw -echo 2>/dev/null
+echo "@@pronto"
+while read -r id cmd; do
+  [ -n "$cmd" ] || continue
+  out=$(echo "$cmd" | base64 -d | sh 2>&1 | base64 -w0)
+  echo "@@$id $out"
+done

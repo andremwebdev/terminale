@@ -1,0 +1,4 @@
+::sysinit:/etc/avvio
+ttyS0::respawn:/sbin/getty -n -l /usr/local/bin/entra -L 115200 ttyS0 xterm-256color
+ttyS1::respawn:/usr/local/bin/agente
+::ctrlaltdel:/sbin/reboot

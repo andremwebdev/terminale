@@ -1,0 +1,7 @@
+#!/bin/sh
+mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp; mkdir -p /dev/pts /run; mount -t devpts devpts /dev/pts
+hostname palestra
+ip link set lo up; ip link set eth0 up
+echo 0 > /proc/sys/kernel/printk
+echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6 2>/dev/null; echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range
+printf "palestra 127.0.0.1\n" > /run/dnsd.conf; busybox-extras dnsd -d -i 127.0.0.1 -c /run/dnsd.conf </dev/null >/dev/null 2>&1
