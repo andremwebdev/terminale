@@ -157,6 +157,21 @@ function invia(s) {
   if (ctrl.value && s.length === 1 && /[a-z\[\\\]]/i.test(s)) { s = String.fromCharCode(s.toUpperCase().charCodeAt(0) & 31); ctrl.value = false; }
   mia?.scrivi(s);
 }
+// Frecce: tieni premuto e il cursore continua a muoversi (niente più tap-tap-tap).
+const FRECCE = new Set(['\x1b[A', '\x1b[B', '\x1b[C', '\x1b[D']);
+let ripeti = null;
+function iniziaRipeti(s) {
+  fermaRipeti();
+  invia(s); // una subito
+  const t = setTimeout(() => { if (ripeti) ripeti.iv = setInterval(() => invia(s), 55); }, 350);
+  ripeti = { t, iv: null };
+}
+function fermaRipeti() {
+  if (!ripeti) return;
+  clearTimeout(ripeti.t);
+  if (ripeti.iv) clearInterval(ripeti.iv);
+  ripeti = null;
+}
 function Schermo() {
   const r = useRef();
   useEffect(() => {
@@ -184,7 +199,9 @@ function Schermo() {
   return html`<section class="schermo">
     <div class="xt"><div class="xt-dentro" ref=${r}></div></div>
     ${fase.value !== 'pronto' && html`<div class="velo"><${Velo} /></div>`}
-    <div class="tasti">${TASTI.map(([n, s]) => html`<button class=${n === 'Ctrl' && ctrl.value ? 'on' : ''} onPointerDown=${(e) => e.preventDefault()} onClick=${() => { if (s === null) ctrl.value = !ctrl.value; else invia(s); term.focus(); }}>${n}</button>`)}</div>
+    <div class="tasti">${TASTI.map(([n, s]) => FRECCE.has(s)
+      ? html`<button onContextMenu=${(e) => e.preventDefault()} onPointerDown=${(e) => { e.preventDefault(); term.focus(); iniziaRipeti(s); }} onPointerUp=${fermaRipeti} onPointerLeave=${fermaRipeti} onPointerCancel=${fermaRipeti}>${n}</button>`
+      : html`<button class=${n === 'Ctrl' && ctrl.value ? 'on' : ''} onPointerDown=${(e) => e.preventDefault()} onClick=${() => { if (s === null) ctrl.value = !ctrl.value; else invia(s); term.focus(); }}>${n}</button>`)}</div>
   </section>`;
 }
 function Velo() {
