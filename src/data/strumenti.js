@@ -1591,6 +1591,174 @@ export const STRUMENTI = {
      ]
     }
    ]
+  },
+  {
+   "id": "t-wireless",
+   "nome": "Wireless: l'aria intorno a te",
+   "lezioni": [
+    {
+     "id": "t-wifi-setup",
+     "nome": "Adattatore e monitor mode",
+     "fascia": "essenziale",
+     "corpo": [
+      {
+       "t": "p",
+       "x": "Il wireless non gira nel laboratorio emulato (niente radio nella pagina): serve un adattatore USB vero. Con l'<b>Alfa AWUS036ACS</b> (chip Realtek RTL8811AU, <code>0bda:0811</code>, dual-band AC600) metti la scheda in <b>monitor mode</b> e senti <i>tutti</i> i frame 802.11 nell'aria, non solo i tuoi."
+      },
+      {
+       "t": "nota",
+       "x": "Legge, non formalità: monitor, cattura e deauth si fanno SOLO su reti tue o con permesso scritto. Sniffare o disturbare reti altrui è reato. La sezione Wireless delle lezioni spiega come montare un campo prova legale."
+      },
+      {
+       "t": "h",
+       "x": "Il driver (il vero ostacolo)"
+      },
+      {
+       "t": "p",
+       "x": "Il RTL8811AU col driver interno al kernel naviga ma fa male il monitor. Serve il driver di morrownr, installato via DKMS (si ricompila da solo agli aggiornamenti del kernel)."
+      },
+      {
+       "t": "cmd",
+       "x": "sudo apt install -y build-essential bc dkms git linux-headers-$(uname -r)",
+       "d": "strumenti per compilare + header del kernel in uso"
+      },
+      {
+       "t": "cmd",
+       "x": "git clone https://github.com/morrownr/8821au-20210708 && cd 8821au-20210708 && sudo ./install-driver.sh",
+       "d": "scarica, compila e installa il driver giusto"
+      },
+      {
+       "t": "h",
+       "x": "Entrare e uscire dal monitor mode"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airmon-ng check kill",
+       "d": "ferma NetworkManager/wpa_supplicant che interferiscono (fa sparire «fixed channel -1»)"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airmon-ng start wlan0",
+       "d": "mette la scheda in monitor (spesso la rinomina wlan0mon)"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airmon-ng stop wlan0mon ; sudo systemctl start NetworkManager",
+       "d": "torna a managed e riaccende la rete normale (non scordarlo, o resti senza internet)"
+      }
+     ]
+    },
+    {
+     "id": "t-airodump",
+     "nome": "airodump-ng: chi c'è nell'aria",
+     "fascia": "essenziale",
+     "corpo": [
+      {
+       "t": "p",
+       "x": "Con la scheda in monitor, <code>airodump-ng</code> ti mostra gli access point (in alto: BSSID, canale, cifratura, potenza) e i client collegati (in basso). Qui il dual-band dell'ACS ripaga: guardi 2.4 E 5 GHz."
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airodump-ng wlan0mon",
+       "d": "scansione generale di tutto ciò che c'è"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airodump-ng --band abg wlan0mon",
+       "d": "sia 2.4 GHz (b/g) sia 5 GHz (a): tante reti moderne stanno sul 5"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo airodump-ng -c 6 --bssid AA:BB:CC:DD:EE:FF -w cattura wlan0mon",
+       "d": "punta un AP su un canale e salva su file (serve per catturare l'handshake)"
+      },
+      {
+       "t": "nota",
+       "x": "La riga «WPA handshake: AA:BB:..» in alto a destra è il segnale che hai catturato l'handshake. Da lì si passa al cracking offline (scheda aircrack-ng)."
+      }
+     ]
+    },
+    {
+     "id": "t-aireplay",
+     "nome": "aireplay-ng: deauth e injection",
+     "fascia": "utile",
+     "corpo": [
+      {
+       "t": "p",
+       "x": "<code>aireplay-ng</code> <b>spedisce</b> frame (injection). Due usi che contano: verificare che l'injection funzioni, e un deauth mirato per far rifare l'handshake a un TUO dispositivo."
+      },
+      {
+       "t": "cmd",
+       "x": "sudo aireplay-ng -9 wlan0mon",
+       "d": "test injection: dice se driver e scheda iniettano davvero"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo aireplay-ng -0 3 -a AP_MAC -c CLIENT_MAC wlan0mon",
+       "d": "-0 = deauth; stacca 3 volte un client, che si riconnette e rifà l'handshake"
+      },
+      {
+       "t": "nota",
+       "x": "Il deauth butta giù per davvero una connessione: è un attacco. Solo sui tuoi dispositivi, sulla tua rete. Il WPA3 (e l'802.11w) rendono il deauth inefficace."
+      }
+     ]
+    },
+    {
+     "id": "t-aircrack",
+     "nome": "aircrack-ng / hashcat: craccare l'handshake",
+     "fascia": "utile",
+     "corpo": [
+      {
+       "t": "p",
+       "x": "Catturato l'handshake, la password si trova <b>offline</b>, provando una lista di parole: identica logica degli hash con john. <code>aircrack-ng</code> va su CPU; <code>hashcat</code> è molto più veloce con una GPU."
+      },
+      {
+       "t": "cmd",
+       "x": "aircrack-ng -w lista.txt cattura-01.cap",
+       "d": "prova ogni parola della lista contro l'handshake; «KEY FOUND!» = trovata"
+      },
+      {
+       "t": "cmd",
+       "x": "hcxpcapngtool -o hash.hc22000 cattura.pcapng",
+       "d": "converte la cattura nel formato che hashcat mastica"
+      },
+      {
+       "t": "cmd",
+       "x": "hashcat -m 22000 hash.hc22000 lista.txt",
+       "d": "cracking WPA (modo 22000), molto più rapido su scheda video"
+      },
+      {
+       "t": "nota",
+       "x": "Se la password non è in nessuna lista e non è indovinabile, non si trova: ecco perché una password lunga e casuale è la difesa numero uno."
+      }
+     ]
+    },
+    {
+     "id": "t-hcx-wifite",
+     "nome": "hcxdumptool e wifite",
+     "fascia": "buono",
+     "corpo": [
+      {
+       "t": "p",
+       "x": "<code>hcxdumptool</code> cattura il <b>PMKID</b> direttamente dall'AP, spesso senza bisogno di un client collegato né di deauth: più pulito. <code>wifite</code> invece automatizza tutto il flusso (scan, cattura, crack) ed è ottimo per vedere come si incastrano i pezzi."
+      },
+      {
+       "t": "cmd",
+       "x": "sudo hcxdumptool -i wlan0mon -w dump.pcapng",
+       "d": "cattura PMKID e handshake che passano nell'aria"
+      },
+      {
+       "t": "cmd",
+       "x": "sudo wifite",
+       "d": "scan + cattura + crack in automatico (sotto usa aircrack-ng e hcxtools)"
+      },
+      {
+       "t": "nota",
+       "x": "wifite è comodo per imparare il flusso, ma fa poca didattica: una volta capito, conviene saper fare i passi a mano, così capisci cosa sta succedendo e perché."
+      }
+     ]
+    }
+   ]
   }
  ]
 };

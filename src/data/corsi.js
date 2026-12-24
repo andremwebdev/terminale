@@ -4,6 +4,7 @@ import { N1, N2, N3, N4, N5, N6, N7, N8 } from './reti.js';
 import { B1, B2, B3, B4 } from './bash.js';
 import { P1, P2, P3, P4, P5 } from './python.js';
 import { M1, M2 } from './metodo.js';
+import { W1, W2, W3, W4 } from './wireless.js';
 
 // Stesse fasi e stessi codici del piano di studio del progetto
 export const FASI = [
@@ -12,6 +13,7 @@ export const FASI = [
   { id: 'bash', nome: 'Fase 3 · Bash', breve: 'Bash', lezioni: [B1, B2, B3, B4] },
   { id: 'python', nome: 'Fase 4 · Python', breve: 'Python', lezioni: [P1, P2, P3, P4, P5] },
   { id: 'metodo', nome: 'Fase 5 · Metodo', breve: 'Metodo', lezioni: [M1, M2] },
+  { id: 'wireless', nome: 'Fase 6 · Wireless', breve: 'Wireless', lezioni: [W1, W2, W3, W4] },
 ];
 
 export const LEZIONI = FASI.flatMap((f) => f.lezioni.map((l) => ({ ...l, fase: f.id })));
