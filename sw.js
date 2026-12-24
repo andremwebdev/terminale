@@ -1,6 +1,6 @@
 // Service worker: tiene l'app in cache per l'uso offline.
 // Prima prova la rete (così gli aggiornamenti arrivano subito), se manca usa la cache.
-const CACHE = 'terminale-202612230819';
+const CACHE = 'terminale-202612242019';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {

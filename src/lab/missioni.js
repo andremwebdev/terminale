@@ -336,12 +336,22 @@ export const nuovaPartita = () => partita(null);
 function datiCampagna() {
   const d = datiServer();
   d.rootflag = codice();
-  // user.txt nella home dell'utente (oltre a segreto.txt già presente) + root.txt + escalation via sudo python
+  d.lootflag = codice();
+  d.internoflag = codice();
+  d.internoport = num(9300, 9499);
+  d.cassapw = caso(['salmone', 'cantiere', 'ombrello', 'pennello', 'girasole', 'quaderno']);
+  d.cliente = caso(['Bar Giulia', 'Forno Rosa', 'Osteria Ponte', 'Cartoleria Pini']);
+  // Oltre a user.txt/root.txt/escalation: bottino (db clienti + hash di un collega), una stanza sul
+  // retro (pannello raggiungibile solo da localhost) e la persistenza che l'attaccante lascia (chiave ssh).
   d.prepara = [
     ...d.prepara,
     `echo ${q(d.bandiera)} > /home/${d.chi}/user.txt; chown ${d.chi}:${d.chi} /home/${d.chi}/user.txt; chmod 640 /home/${d.chi}/user.txt`,
     `echo ${q(d.rootflag)} > /root/root.txt; chmod 600 /root/root.txt`,
     `echo '${d.chi} ALL=(root) NOPASSWD: /usr/bin/python3' > /etc/sudoers.d/50-campagna; chmod 440 /etc/sudoers.d/50-campagna`,
+    `mkdir -p /opt/moka; rm -f /opt/moka/gestionale.db; sqlite3 /opt/moka/gestionale.db "create table clienti(nome text, citta text, codice text); insert into clienti values(${q(d.cliente)},'Tradate',${q(d.lootflag)}); insert into clienti values('Forno Centrale','Gorla','-');"; chown -R root:root /opt/moka; chmod 700 /opt/moka; chmod 600 /opt/moka/gestionale.db`,
+    `printf 'contabile:%s\\n' "$(openssl passwd -1 -salt ab12cd ${q(d.cassapw)})" > /root/backup_credenziali.txt; chmod 600 /root/backup_credenziali.txt; printf 'estate\\ninverno\\n%s\\nautunno\\n123456\\n' ${q(d.cassapw)} > /root/parole.txt; chmod 644 /root/parole.txt`,
+    `mkdir -p /srv/int; printf '<h1>Pannello interno Moka</h1><p>codice manutenzione: %s</p>\\n' ${q(d.internoflag)} > /srv/int/index.html; pkill -f "httpd -p 127.0.0.1:${d.internoport}" 2>/dev/null; busybox-extras httpd -p 127.0.0.1:${d.internoport} -h /srv/int`,
+    `mkdir -p /root/.ssh; grep -q 'backdoor@attacker' /root/.ssh/authorized_keys 2>/dev/null || printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK%s backdoor@attacker\\n' 'xZq8Lp3f4keKEY00000000000000000000000000' >> /root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys`,
   ];
   return d;
 }
@@ -366,7 +376,26 @@ export function campagna() {
       testo: `Sei dentro come \`${d.chi}\`, un utente normale. Guarda cosa puoi fare come root (\`sudo -l\`): c'è un programma che ti apre la strada. Diventa root e leggi \`/root/root.txt\`.`,
       indizi: ['`sudo -l` mostra che puoi lanciare `python3` come root senza password.', 'Python può eseguire altri comandi: `sudo python3 -c \'import os; os.system("/bin/sh")\'` ti dà una shell di root.', 'Da root: `cat /root/root.txt` (cerca anche "python3 GTFOBins").'],
       controlla: async (m, r) => pari(r, d.rootflag) || 'Non è quello. Con la shell di root: `cat /root/root.txt`.' }),
-    M({ id: 'c-pw', atto: 3, titolo: 'Atto 3 · Bonifica: la password', risposta: null,
+    M({ id: 'c-bottino', atto: 3, titolo: 'Atto 3 · Bottino: i clienti', risposta: 'moka{…}',
+      testo: `Sei root sul server: ora si fa bottino. In \`/opt\` c'è il gestionale della torrefazione, un database SQLite coi dati dei clienti. Tira fuori il codice del cliente \`${d.cliente}\`.`,
+      indizi: ['Da root leggi tutto: `find /opt -name "*.db"` trova il database.', '`sqlite3 <file> ".tables"` elenca le tabelle, poi `SELECT * FROM clienti;`.', `\`sqlite3 /opt/moka/gestionale.db "select codice from clienti where nome=${q(d.cliente)}"\``],
+      controlla: async (m, r) => pari(r, d.lootflag) || 'Non è quello. Apri il db con `sqlite3` e guarda la tabella `clienti`.' }),
+    M({ id: 'c-cassa', atto: 3, titolo: 'Atto 3 · Bottino: la cassaforte', risposta: 'la password',
+      testo: 'Nella home di root, l\'IT aveva lasciato un backup con l\'hash della password di un altro dipendente (`/root/backup_credenziali.txt`). Quanto era debole? Craccala con **john** (c\'è una lista pronta in `/root/parole.txt`).',
+      indizi: ['È un hash md5crypt (inizia con `$1$`): john prova le parole della lista contro l\'hash.', '`john --format=md5crypt --wordlist=/root/parole.txt /root/backup_credenziali.txt`', '`john --show --format=md5crypt /root/backup_credenziali.txt` per rivederla.'],
+      controlla: async (m, r) => pari(r, d.cassapw) || 'Non è quella. `john --format=md5crypt --wordlist=/root/parole.txt /root/backup_credenziali.txt`, poi `--show`.' }),
+    M({ id: 'c-interno', atto: 4, titolo: 'Atto 4 · La stanza sul retro', risposta: 'moka{…}',
+      testo: `Girava voce di un "pannello interno" che da fuori non si vedeva — e infatti: è legato a \`127.0.0.1\` (lo raggiunge solo chi è **sulla** macchina), porta \`${d.internoport}\`. Dalla tua macchina non ci arrivavi: era proprio questo il senso di entrare. Ora leggilo.`,
+      indizi: [`Sei dentro il server: \`curl 127.0.0.1:${d.internoport}\` apre il pannello.`, 'Il codice è nella pagina, accanto a "codice manutenzione".', `\`curl -s 127.0.0.1:${d.internoport}\``],
+      controlla: async (m, r) => pari(r, d.internoflag) || `Non è quello. Dal server: \`curl 127.0.0.1:${d.internoport}\`.` }),
+    M({ id: 'c-caccia', atto: 5, titolo: 'Atto 5 · Bonifica: la porta sul retro', risposta: null,
+      testo: 'Si passa alla difesa. Un vero attaccante, una volta root, lascia un modo per rientrare: la mossa più classica è aggiungere una **chiave SSH** a root. Trovala in `/root/.ssh/authorized_keys` e toglila.',
+      indizi: ['`cat /root/.ssh/authorized_keys`: cerca la chiave che non dovrebbe starci (commento `backdoor@attacker`).', 'Cancella solo quella riga: `sed -i \'/backdoor@attacker/d\' /root/.ssh/authorized_keys`. Se è l\'unica, puoi svuotare il file: `> /root/.ssh/authorized_keys`.', 'Ricontrolla con `cat /root/.ssh/authorized_keys`: non deve più comparire.'],
+      controlla: async (m, r, sua) => {
+        const n = (await sua.esegui(`grep -c 'backdoor@attacker' /root/.ssh/authorized_keys 2>/dev/null; true`, 20000)).trim();
+        return (n === '0' || n === '') ? true : 'La chiave della backdoor è ancora lì. Toglila da `/root/.ssh/authorized_keys`.';
+      } }),
+    M({ id: 'c-pw', atto: 5, titolo: 'Atto 5 · Bonifica: la password', risposta: null,
       testo: `Ora tocca a te mettere in sicurezza. Prima la password debole di \`${d.chi}\`: cambiala con una che la bacheca non possa svelare (da root sul server: \`passwd ${d.chi}\`, o \`echo "${d.chi}:nuovapass" | chpasswd\`).`,
       indizi: [`Sei root sul server: puoi cambiare la password di chiunque.`, `\`passwd ${d.chi}\` te la fa digitare due volte.`, `In un colpo solo: \`echo "${d.chi}:QualcosaDiLungo92" | chpasswd\``],
       controlla: async (m, r, sua) => {
@@ -375,14 +404,14 @@ export function campagna() {
         const mt = o.match(/FINE=(\d+)/);
         return mt && mt[1] !== '0' ? true : `La vecchia password (${d.gatto}${d.nato}) funziona ancora: cambiala sul server.`;
       } }),
-    M({ id: 'c-esca', atto: 3, titolo: 'Atto 3 · Bonifica: la scalata', risposta: null,
+    M({ id: 'c-esca', atto: 5, titolo: 'Atto 5 · Bonifica: la scalata', risposta: null,
       testo: `Togli la via che hai usato per diventare root: il permesso \`sudo\` di \`${d.chi}\` su python. (da root sul server: il file sta in \`/etc/sudoers.d/\`).`,
       indizi: ['La regola pericolosa è in `/etc/sudoers.d/50-campagna`.', '`rm /etc/sudoers.d/50-campagna` la elimina.', `Verifica: \`sudo -l -U ${d.chi}\` non deve più mostrare python3.`],
       controlla: async (m, r, sua) => {
         const o = await sua.esegui(`su ${d.chi} -c 'sudo -n -l 2>/dev/null' | grep -c python3`, 20000);
         return o.trim() === '0' ? true : `${d.chi} può ancora usare \`sudo python3\`. Elimina la regola in /etc/sudoers.d/.`;
       } }),
-    M({ id: 'c-soffiata', atto: 3, titolo: 'Atto 3 · Bonifica: la soffiata', risposta: null, fine: 'Rete bonificata. Hai fatto tutto il giro: sei entrato come farebbe un attaccante e poi hai chiuso ogni porta che avevi aperto. Questo è il lavoro vero di chi fa sicurezza — rompere **e** riparare.',
+    M({ id: 'c-soffiata', atto: 5, titolo: 'Atto 5 · Bonifica: la soffiata', risposta: null, fine: 'Rete bonificata. Hai fatto tutto il giro di un vero ingaggio: ricognizione, ingresso, scalata a root, bottino, la stanza sul retro, e poi hai chiuso ogni porta che l\'attacco aveva aperto — persistenza compresa. Questo è il mestiere di chi fa sicurezza: rompere **e** riparare.',
       testo: 'Ultimo passo: sistema la bacheca. Togli la frase che regalava la password (il nome del gatto e l\'anno di nascita). Il file è `/srv/w/index.html` sul server.',
       indizi: ['Sei root: puoi modificare `/srv/w/index.html`.', 'Apri con `nano /srv/w/index.html` e cancella le due righe che parlano di gatto, anno di nascita ed età.', `In un colpo: \`sed -i '/anno di nascita/d; /fa .* anni/d' /srv/w/index.html\``],
       controlla: async (m, r, sua) => {

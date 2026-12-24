@@ -22,6 +22,7 @@ const pacchetti = signal([]), totale = signal(0), scelto = signal(null), moviola
 const misure = signal({});
 const sfida = signal(null), sfidaVinte = signal({ u: false, r: false }), sfidaIndizi = signal(0), sfidaMsg = signal('');
 const modoX = signal('rete'); // rete | pipe | permessi | processi
+const dentroProg = signal(''); // avviso "sei dentro un programma (Python, nano…): esci così"
 let dati, mia, sua, term, fit, viaggio, prepSfida = null, preparata = null;
 
 const rete = new Rete((da, frame, ritardo) => {
@@ -81,7 +82,7 @@ async function avvia() {
 }
 async function accendiMia() {
   fase.value = 'accendo';
-  mia = await accendi({ dati, onTesto: (u) => term?.write(u), onFrame: (f) => rete.manda('tu', f) });
+  mia = await accendi({ dati, onTesto: (u) => term?.write(u, scrutaProg), onFrame: (f) => rete.manda('tu', f) });
   await mia.esegui('ip link set eth0 down; ip link set eth0 address 02:00:00:00:00:0a; ip link set eth0 up; ip addr add 10.0.0.10/24 dev eth0');
   preparata = null;
   if (prepSfida) { for (const c of prepSfida.prepara) await mia.esegui(c, 60000); }
@@ -152,6 +153,22 @@ function dimensioni() {
 }
 
 /* ---------- terminale ---------- */
+// Capisce se sei "dentro" un programma interattivo (Python, SQLite, oppure nano/vim/less a tutto
+// schermo) e come uscirne: così non resti bloccato a scrivere comandi dove non vengono capiti.
+function scrutaProg() {
+  if (!term) return;
+  try {
+    const buf = term.buffer.active;
+    if (buf.type === 'alternate') { // nano, vim, less, man, top… usano lo "schermo alternato"
+      dentroProg.value = 'Sei in un programma a tutto schermo. Per uscire: nano → Ctrl+X · vim → Esc poi :q! e Invio · less/man/top → q';
+      return;
+    }
+    const riga = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) || '';
+    if (/^(>>>|\.\.\.)( |$)/.test(riga)) dentroProg.value = 'Sei dentro Python (prompt >>>). Esci con exit() e Invio, oppure Ctrl-D. I comandi di shell (sudo, cat…) qui danno SyntaxError.';
+    else if (/^sqlite>/.test(riga)) dentroProg.value = 'Sei dentro SQLite. Esci con .quit e Invio, oppure Ctrl-D.';
+    else dentroProg.value = '';
+  } catch { /* xterm non ancora pronto */ }
+}
 const TASTI = [['Esc', '\x1b'], ['Tab', '\t'], ['Ctrl', null], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['|', '|'], ['/', '/'], ['-', '-'], ['~', '~'], ['>', '>']];
 function invia(s) {
   if (ctrl.value && s.length === 1 && /[a-z\[\\\]]/i.test(s)) { s = String.fromCharCode(s.toUpperCase().charCodeAt(0) & 31); ctrl.value = false; }
@@ -199,6 +216,7 @@ function Schermo() {
   return html`<section class="schermo">
     <div class="xt"><div class="xt-dentro" ref=${r}></div></div>
     ${fase.value !== 'pronto' && html`<div class="velo"><${Velo} /></div>`}
+    ${dentroProg.value && html`<div class="dentro-prog">💡 ${dentroProg.value}</div>`}
     <div class="tasti">${TASTI.map(([n, s]) => FRECCE.has(s)
       ? html`<button onContextMenu=${(e) => e.preventDefault()} onPointerDown=${(e) => { e.preventDefault(); term.focus(); iniziaRipeti(s); }} onPointerUp=${fermaRipeti} onPointerLeave=${fermaRipeti} onPointerCancel=${fermaRipeti}>${n}</button>`
       : html`<button class=${n === 'Ctrl' && ctrl.value ? 'on' : ''} onPointerDown=${(e) => e.preventDefault()} onClick=${() => { if (s === null) ctrl.value = !ctrl.value; else invia(s); term.focus(); }}>${n}</button>`)}</div>

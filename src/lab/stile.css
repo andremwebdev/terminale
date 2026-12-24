@@ -19,6 +19,7 @@ h2{font-size:1.2rem;line-height:1.25;color:#fff;margin-bottom:6px}h3{font-size:.
 .xt .xterm-viewport::-webkit-scrollbar-thumb:active{background:var(--dim)}
 .tasti{display:flex;overflow-x:auto;border-top:1px solid var(--line);background:var(--bg2)}
 .tasti button{flex:1 0 42px;height:44px;font-family:var(--mono);font-size:.88rem;color:var(--dim)}.tasti button.on{color:#0d1117;background:var(--acc)}
+.dentro-prog{flex:0 0 auto;font-size:.8rem;line-height:1.35;color:var(--acc);background:#0f2016;border-top:1px solid var(--acc);padding:6px 12px}
 .velo{position:absolute;inset:0 0 45px;background:#0a0e13ee;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;padding:clamp(20px,7%,64px);z-index:5;overflow:auto}
 .velo p{max-width:46ch}.velo small{color:var(--dim)}
 .barra{width:min(100%,380px);height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}.barra div{height:100%;background:var(--acc)}

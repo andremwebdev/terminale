@@ -10,7 +10,7 @@ if (da) {
   copyFileSync(`${da}/seabios.bin`, LAB + 'bios.bin'); copyFileSync(`${da}/vgabios.bin`, LAB + 'vga.bin');
 }
 copyFileSync('node_modules/v86/build/v86.wasm', LAB + 'v86.wasm'); copyFileSync('node_modules/v86/build/libv86.js', LAB + 'v86.js');
-const file = readdirSync(LAB).filter((f) => /\.bin$|wasm$/.test(f)).sort().map((nome) => { const b = readFileSync(LAB + nome); return { nome, byte: b.length, h: createHash('sha256').update(b).digest('hex') }; });
+const file = readdirSync(LAB).filter((f) => /\.bin$|wasm$/.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((nome) => { const b = readFileSync(LAB + nome); return { nome, byte: b.length, h: createHash('sha256').update(b).digest('hex') }; });
 const versione = createHash('sha256').update(file.map((f) => f.h).join()).digest('hex').slice(0, 10);
 const js = (await build({ entryPoints: ['src/lab/main.js'], bundle: true, minify: true, format: 'iife', target: ['es2022'], write: false, legalComments: 'none' })).outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const css = readFileSync('node_modules/@xterm/xterm/css/xterm.css', 'utf8') + readFileSync('src/lab/stile.css', 'utf8');
