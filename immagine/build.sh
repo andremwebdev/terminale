@@ -6,17 +6,21 @@ apk add -q squashfs-tools zstd xz kmod cpio findutils
 apk --root /r --initdb --arch x86 add -q \
   alpine-baselayout busybox busybox-binsh busybox-extras apk-tools musl-utils bash coreutils findutils grep less file tree sudo \
   python3 py3-requests \
-  nmap nmap-scripts tcpdump masscan arp-scan ngrep tcpflow \
+  nmap nmap-scripts tcpdump \
   curl openssh-client dropbear git nano vim tmux socat whois openssl jq xxd sqlite \
   netcat-openbsd iproute2 bind-tools zip unzip \
   hydra ffuf sshpass \
-  nftables fail2ban rsyslog cronie \
-  strace ltrace lsof hexyl \
+  rsyslog cronie \
+  strace ltrace lsof hexyl libcap-utils openssh-keygen \
   mandoc man-pages busybox-doc coreutils-doc bash-doc \
   gmp libgomp libbz2 libpcap
 # john the ripper (jumbo), compilato a parte in /w/john
 mkdir -p /r/opt /r/usr/local/bin
 cp -a /w/john/run /r/opt/john
+# john gira dalla sua cartella e lì scrive pot/log/rec; togli gli avanzi root-owned della build
+# e rendi la cartella scrivibile, se no 'studente' becca "Operation not permitted" / "Permission denied"
+rm -f /r/opt/john/john.log /r/opt/john/john.pot /r/opt/john/john.rec
+chmod 0777 /r/opt/john
 printf '#!/bin/sh\nexec /opt/john/john "$@"\n' > /r/usr/bin/john; chmod +x /r/usr/bin/john
 for t in zip2john rar2john gpg2john ssh2john.py pdf2john.pl keepass2john putty2john; do [ -e /r/opt/john/$t ] && ln -sf /opt/john/$t /r/usr/bin/$(basename $t .py); done
 test -x /r/opt/john/john && echo "john: ok" || echo "JOHN MANCA"
